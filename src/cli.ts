@@ -226,12 +226,17 @@ async function runCliOnHost(argv: string[], deps: CliDeps, host: HostEnvironment
             if (command === 'build') {
               const { sendBuild } = await import('./cli/commands/build.ts');
               const { stateDir, remoteConfig, daemonBaseUrl } = parsed.flags;
-              // Only a UDID supplied before lease restoration takes precedence over the name.
-              const device = parsed.flags.udid ? undefined : ctx.effectiveFlags.device;
+              const before = ctx.leaseAdmission?.flagsBefore ?? ctx.effectiveFlags;
               return await sendBuild(
                 host,
-                { ...ctx.effectiveFlags, device, stateDir, remoteConfig, daemonBaseUrl },
+                { ...ctx.effectiveFlags, stateDir, remoteConfig, daemonBaseUrl },
                 client,
+                ctx.cloudSession && {
+                  udid: before.udid,
+                  deviceName: before.udid ? undefined : before.device,
+                  serial: before.serial,
+                  target: before.target,
+                },
               );
             }
             await dispatchCliCommand(ctx, client, replayTestReporterRuntime, commandProgress, {
@@ -525,9 +530,11 @@ async function applySavedCloudAttachment(ctx: CliRunContext): Promise<void> {
   const session = ctx.cloudSession;
   if (!session || ctx.command === 'disconnect' || ctx.command === 'auth') return;
   if (ctx.command === 'build' && ctx.effectiveFlags.iosSimulatorDeviceSet) {
+    const { VERIFICATION } = await import('./cli/commands/build-verify.ts');
     throw new AppError(
       'INVALID_ARGS',
       'A cloud booking cannot select a local --ios-simulator-device-set.',
+      VERIFICATION.device,
     );
   }
   const { bindCloudAttachment } = await import('./cli/connection/cloud-attachment.ts');

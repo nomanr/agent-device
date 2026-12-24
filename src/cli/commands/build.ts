@@ -8,7 +8,7 @@ import type { AgentDeviceClient } from '@agent-device/command-surface';
 import { asAppError } from '@agent-device/kernel/errors';
 import { writeStderr } from '../process-exit.ts';
 import { startBuildTimings } from './build-timings.ts';
-import { approvedBuild, checkBuildPlatform } from './build-run.ts';
+import { approvedBuild, checkBuildPlatform, type ApprovedBuild } from './build-run.ts';
 import { type Preview, withBuildSource } from './build-source.ts';
 import { writeCommandOutput } from './shared.ts';
 
@@ -37,7 +37,12 @@ async function withBuildSignal(work: (signal: AbortSignal) => Promise<void>) {
   }
 }
 
-export function sendBuild(host: HostEnvironment, flags: CliFlags, client: AgentDeviceClient) {
+export function sendBuild(
+  host: HostEnvironment,
+  flags: CliFlags,
+  client: AgentDeviceClient,
+  cloudSelectors?: ApprovedBuild['cloudSelectors'],
+) {
   return withBuildSignal(async (signal) => {
     const extra = flags.sendFile ?? [];
     const { leaseId } = flags;
@@ -58,6 +63,7 @@ export function sendBuild(host: HostEnvironment, flags: CliFlags, client: AgentD
         signal,
         (preview, sourceDir, cleanup) =>
           approvedBuild({
+            cloudSelectors,
             flags,
             env: host.env,
             preview,
